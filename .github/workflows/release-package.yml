@@ -1,0 +1,68 @@
+name: Test and Build Package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run pytest (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: python -m pip install --upgrade pip pytest pymupdf
+      - name: Run test suite
+        working-directory: backend
+        run: python -m pytest -v
+
+  build-portable-zip:
+    name: Build portable ZIP package
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build portable package
+        run: python scripts/build_portable_package.py
+      - name: Upload portable package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ER-Document-Action-Planner-portable
+          path: dist/ER-Document-Action-Planner-portable.zip
+
+  build-windows-exe:
+    name: Build Windows standalone executable
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller pymupdf keyring
+      - name: Build standalone exe
+        run: |
+          pyinstaller --onefile --name ER-Document-Action-Planner `
+            --add-data "frontend;frontend" `
+            --hidden-import fitz `
+            --collect-all pymupdf `
+            --collect-all keyring `
+            --paths backend `
+            backend/app/server.py
+      - name: Upload Windows exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ER-Document-Action-Planner-windows-exe
+          path: dist/ER-Document-Action-Planner.exe

@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="de" data-theme="neutral" data-mode="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ER Document Action Planner</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/logo.svg" class="brand-logo" alt="" width="56" height="56" />
+      <div>
+        <h1>ER Document Action Planner</h1>
+        <p class="subtitle">Lokaler, automatisierter Handlungsplan</p>
+      </div>
+    </div>
+    <div class="theme-controls" aria-label="Darstellung">
+      <label for="theme-select">Theme</label>
+      <select id="theme-select">
+        <option value="neutral">Neutral</option>
+        <option value="ocean">Ocean</option>
+      </select>
+      <button type="button" class="help-btn" data-help="theme" aria-label="Hilfe zu Theme und Darstellung">?</button>
+      <button id="qr-open-btn" type="button" title="Bildschirmbereich für QR-Code scannen">QR-Scan</button>
+      <label for="mode-select">Modus</label>
+      <select id="mode-select">
+        <option value="system">System</option>
+        <option value="light">Hell</option>
+        <option value="dark">Dunkel</option>
+      </select>
+      <button id="shutdown-btn" type="button" class="danger">Beenden</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Ansichten">
+    <button role="tab" aria-selected="true" data-tab="dashboard">Dashboard</button>
+    <button role="tab" aria-selected="false" data-tab="cases">Vorgänge</button>
+    <button role="tab" aria-selected="false" data-tab="import">Import &amp; Dokumente</button>
+    <button role="tab" aria-selected="false" data-tab="review">Review-Queue</button>
+    <button role="tab" aria-selected="false" data-tab="tasks">Aufgaben</button>
+    <button role="tab" aria-selected="false" data-tab="contacts">Kontakte</button>
+    <button role="tab" aria-selected="false" data-tab="settings">Einstellungen</button>
+  </nav>
+
+  <main>
+    <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+    <section id="tab-dashboard" class="panel active">
+      <div class="grid stats">
+        <article class="card"><h3>Vorgänge</h3><p id="stat-cases" class="stat-num">0</p></article>
+        <article class="card"><h3>Dokumente</h3><p id="stat-docs" class="stat-num">0</p></article>
+        <article class="card"><h3>Offene Prüfungen</h3><p id="stat-review" class="stat-num">0</p></article>
+        <article class="card"><h3>Offene Aufgaben</h3><p id="stat-tasks" class="stat-num">0</p></article>
+        <article class="card"><h3>Widersprüche</h3><p id="stat-contradictions" class="stat-num">0</p></article>
+      </div>
+      <div class="card">
+        <h2>Systemstatus &amp; Automatik</h2>
+        <p id="health-status">Lade Status...</p>
+        <div class="form-row">
+          <button id="quick-scan-btn" type="button" class="primary">Ordner jetzt scannen</button>
+          <button id="quick-paperless-btn" type="button">Paperless synchronisieren</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Offene Widersprüche</h2>
+        <ul id="contradictions-list" class="list"></ul>
+      </div>
+    </section>
+
+    <section id="tab-cases" class="panel">
+      <form id="case-form" class="card form-row">
+        <h2>Neuer Vorgang <button type="button" class="help-btn" data-help="case_category" aria-label="Hilfe zu Vorgang und Kategorie">?</button></h2>
+        <input id="case-title" type="text" placeholder="Titel des Vorgangs (z. B. Projekt Beispiel)" required />
+        <select id="case-category">
+          <option value="care">care</option>
+          <option value="insurance">insurance</option>
+          <option value="legal">legal</option>
+          <option value="other" selected>other</option>
+        </select>
+        <button type="submit" class="primary">Vorgang anlegen</button>
+      </form>
+      <div class="card">
+        <h2>Vorgangsliste</h2>
+        <ul id="cases-list" class="list"></ul>
+      </div>
+    </section>
+
+    <section id="tab-import" class="panel">
+      <form id="import-form" class="card">
+        <h2>Dokument importieren <button type="button" class="help-btn" data-help="import_doc" aria-label="Hilfe zum Dokumentimport">?</button></h2>
+        <div class="form-row">
+          <select id="import-case"></select>
+          <input id="import-file" type="file" accept=".txt,.md,.pdf" />
+          <input id="import-filename" type="text" value="bescheid_beispiel.txt" />
+        </div>
+        <textarea id="import-content" rows="5" placeholder="Optional: Text direkt einfügen (z. B. Aktenzeichen: DEMO-01&#10;Frist: bis zum 15.01.2027 einreichen.)"></textarea>
+        <div class="form-row">
+          <button type="submit" class="primary">Importieren &amp; automatisch verarbeiten</button>
+        </div>
+      </form>
+      <div class="card">
+        <h2>Dokumente</h2>
+        <ul id="documents-list" class="list"></ul>
+      </div>
+    </section>
+
+    <section id="tab-review" class="panel">
+      <div class="card">
+        <h2>Review-Queue (offene Claims)</h2>
+        <p class="hint">Prüfe Titel und Zieldatum direkt vor der Übernahme. Direkte Aussagen, Ableitungen und KI-Empfehlungen bleiben strikt getrennt.</p>
+        <div class="form-row" style="margin-top:0.5rem;">
+          <label><input id="review-select-all" type="checkbox" /> Alle markieren</label>
+          <select id="review-sort">
+            <option value="document">Sortierung: Nach Dokument</option>
+            <option value="deadline">Sortierung: Fristen zuerst</option>
+            <option value="date">Sortierung: Nach Datum</option>
+          </select>
+          <select id="review-filter">
+            <option value="all">Filter: Alle offenen Aussagen</option>
+            <option value="dated">Filter: Nur Fristen mit Zieldatum</option>
+            <option value="hints">Filter: Nur Ausfüllhinweise</option>
+          </select>
+          <button id="review-delete-selected-btn" type="button" class="danger">Markierte löschen</button>
+          <button id="review-clear-all-btn" type="button" class="danger">Queue komplett leeren</button>
+        </div>
+        <ul id="review-list" class="list"></ul>
+      </div>
+    </section>
+
+    <section id="tab-tasks" class="panel">
+      <form id="task-form" class="card form-row">
+        <h2>Neue Aufgabe <button type="button" class="help-btn" data-help="task_origin" aria-label="Hilfe zu Herkunftskategorien">?</button></h2>
+        <select id="task-case"></select>
+        <input id="task-title" type="text" placeholder="Aufgabe beschreiben" required />
+        <input id="task-due" type="date" />
+        <select id="task-origin">
+          <option value="direct">direct (Direkt dokumentiert)</option>
+          <option value="derived">derived (Abgeleitet)</option>
+          <option value="ai_recommendation">ai_recommendation (KI-Empfehlung)</option>
+        </select>
+        <button type="submit" class="primary">Anlegen</button>
+      </form>
+      <div class="card">
+        <h2>Aufgabenliste</h2>
+        <ul id="tasks-list" class="list"></ul>
+      </div>
+    </section>
+
+    <section id="tab-contacts" class="panel">
+      <div class="card">
+        <h2>Kontakte</h2>
+        <p class="hint">Beim Indexieren lokal erkannte Kontaktdaten. Bitte Quelle prüfen und bei Bedarf korrigieren; zusammengehörige Angaben können auf mehrere Kontakte verteilt sein.</p>
+        <div class="form-row">
+          <button id="contact-add-btn" type="button">Neuer Kontakt</button>
+        </div>
+        <ul id="contacts-list" class="list"></ul>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="panel">
+      <form id="settings-form" class="card">
+        <h2>Einstellungen &amp; Anbindungen</h2>
+        <p class="hint">Jedes <code>?</code> öffnet eine frei verschiebbare Hilfe, ohne Maus oder Tastatur zu blockieren.</p>
+
+        <h3>1. Netzwerk &amp; Port <button type="button" class="help-btn" data-help="opt_port" aria-label="Hilfe zu Port">?</button></h3>
+        <div class="form-row">
+          <label for="opt-port">Start-Port (Auto +1 Fallback):</label>
+          <input id="opt-port" type="number" min="1024" max="65500" />
+        </div>
+
+        <h3>2. Automatischer Ordner-Import <button type="button" class="help-btn" data-help="opt_watcher" aria-label="Hilfe zum Ordner-Import">?</button></h3>
+        <div class="form-row">
+          <input id="opt-watch-dir" type="text" placeholder="Pfad zum Eingangsordner (z. B. C:\Dokumente\Eingang)" style="min-width: 280px;" />
+          <label for="opt-watch-interval">Intervall (Sek.):</label>
+          <input id="opt-watch-interval" type="number" min="0" style="width: 90px;" />
+        </div>
+        <div class="form-row">
+          <label><input id="opt-auto-extract" type="checkbox" /> Automatisch nach Import extrahieren</label>
+          <label><input id="opt-auto-tasks" type="checkbox" /> Direkte Frist-Aufgaben automatisch anlegen</label>
+        </div>
+
+        <h3>3. Lokale OCR (Tesseract) <button type="button" class="help-btn" data-help="opt_ocr" aria-label="Hilfe zu OCR">?</button></h3>
+        <div class="form-row">
+          <label><input id="opt-ocr-enabled" type="checkbox" /> OCR aktiv</label>
+          <input id="opt-ocr-lang" type="text" placeholder="deu" style="width: 80px;" />
+          <input id="opt-tesseract-path" type="text" placeholder="tesseract" style="min-width: 220px;" />
+        </div>
+
+        <h3>4. KI-Provider (Optional) <button type="button" class="help-btn" data-help="opt_ai" aria-label="Hilfe zu KI-Provider">?</button></h3>
+        <div class="form-row">
+          <select id="opt-ai-provider">
+            <option value="none">none (keine KI, nur Regeln)</option>
+            <option value="foundry">foundry (Microsoft Foundry / OpenAI-kompatibel)</option>
+            <option value="local">local (späteres lokales Modell)</option>
+          </select>
+          <label><input id="opt-ai-enabled" type="checkbox" /> KI global freigeben</label>
+        </div>
+        <div class="form-row">
+          <input id="opt-foundry-endpoint" type="text" placeholder="https://<name>.openai.azure.com" style="min-width: 240px;" />
+          <input id="opt-foundry-deployment" type="text" placeholder="Modell-/Deployment-Name (siehe ?)" style="min-width: 220px;" />
+          <input id="opt-foundry-key" type="password" placeholder="API-Key im System-Schlüsselbund speichern" autocomplete="new-password" style="min-width: 220px;" />
+          <span id="opt-foundry-key-status" class="hint"></span>
+          <button id="settings-ai-test-btn" type="button">KI-Verbindung testen</button>
+        </div>
+        <div class="form-row">
+          <label><input id="opt-ai-debug-log" type="checkbox" /> KI-Debug-Log aktivieren (ohne API-Keys)</label>
+          <button id="settings-ai-log-btn" type="button">KI-Debug-Log anzeigen</button>
+        </div>
+        <textarea id="opt-foundry-instructions" rows="3" placeholder="Optionale Zusatzanweisung für das KI-Modell (z. B.: Extrahiere konkrete Fristen und fehlende Unterlagen)."></textarea>
+
+        <h3>5. Paperless-ngx <button type="button" class="help-btn" data-help="opt_paperless" aria-label="Hilfe zu Paperless-ngx">?</button></h3>
+        <div class="form-row">
+          <label><input id="opt-paperless-enabled" type="checkbox" /> Paperless aktiv</label>
+          <input id="opt-paperless-url" type="text" placeholder="http://paperless.local:8000" style="min-width: 240px;" />
+          <input id="opt-paperless-token" type="password" placeholder="API-Token im System-Schlüsselbund speichern" autocomplete="new-password" style="min-width: 220px;" />
+          <span id="opt-paperless-token-status" class="hint"></span>
+        </div>
+        <div class="form-row">
+          <input id="opt-paperless-tags" type="text" placeholder="Filter Tag-IDs (z. B. 1,4)" style="min-width: 220px;" />
+          <input id="opt-paperless-paths" type="text" placeholder="Filter Speicherpfad-IDs (z. B. 2,5)" style="min-width: 220px;" />
+        </div>
+
+        <div class="form-row" style="margin-top: 1rem;">
+          <button type="submit" class="primary">Einstellungen speichern</button>
+          <button id="settings-scan-btn" type="button">Ordner jetzt scannen</button>
+          <button id="settings-paperless-btn" type="button">Paperless-Dokumente laden</button>
+        </div>
+      </form>
+
+      <div id="paperless-picker" class="card" hidden>
+        <h2>Paperless-Dokumente auswählen</h2>
+        <div class="form-row">
+          <input id="paperless-search" type="text" placeholder="Filter/Suchbegriff (optional)" style="min-width: 240px;" />
+          <select id="paperless-target-case"></select>
+          <button id="paperless-refresh-btn" type="button">Liste aktualisieren</button>
+          <button id="paperless-import-selected-btn" type="button" class="primary">Ausgewählte importieren</button>
+        </div>
+        <ul id="paperless-preview-list" class="list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <aside id="qr-overlay" class="help-overlay" role="region" aria-label="QR-Code-Scanner" hidden>
+    <div id="qr-overlay-handle" class="help-overlay-header">
+      <strong>QR-Code vom Bildschirm lesen</strong>
+      <button id="qr-overlay-close" type="button" aria-label="QR-Scanner schließen">×</button>
+    </div>
+    <div class="help-overlay-body">
+      <p class="hint">Wähle einen Bildschirm/Fenster oder füge einen Screenshot (<code>Win+Shift+S</code> → <code>Strg+V</code>) ein.</p>
+      <div class="form-row">
+        <button id="qr-capture-btn" type="button" class="primary">Bildschirmbereich aufnehmen</button>
+        <input id="qr-file-input" type="file" accept="image/*" />
+      </div>
+      <div id="qr-result-row" class="form-row" hidden>
+        <input id="qr-result-input" type="text" readonly placeholder="QR-Inhalt" style="flex:1;min-width:180px;" />
+        <button id="qr-copy-btn" type="button">Kopieren</button>
+        <a id="qr-open-link" href="#" target="_blank" rel="noopener" hidden><button type="button">Öffnen</button></a>
+      </div>
+      <p id="qr-status" class="hint"></p>
+      <canvas id="qr-canvas" hidden></canvas>
+    </div>
+  </aside>
+
+  <aside id="task-overlay" class="help-overlay" role="region" aria-label="Aufgabendetails" style="width:min(520px,calc(100vw - 2rem));" hidden>
+    <div id="task-overlay-handle" class="help-overlay-header">
+      <strong>Aufgabendetails, Notizen &amp; Anhänge</strong>
+      <button id="task-overlay-close" type="button" aria-label="Aufgabendetails schließen">×</button>
+    </div>
+    <div class="help-overlay-body">
+      <input id="td-id" type="hidden" />
+      <div class="form-row">
+        <input id="td-title" type="text" placeholder="Aufgabentitel" style="flex:1;min-width:220px;" />
+      </div>
+      <div class="form-row">
+        <input id="td-due" type="date" aria-label="Fälligkeitsdatum" />
+        <select id="td-priority">
+          <option value="low">low</option>
+          <option value="medium">medium</option>
+          <option value="high">high</option>
+          <option value="critical">critical</option>
+        </select>
+        <select id="td-status">
+          <option value="open">open</option>
+          <option value="in_progress">in_progress</option>
+          <option value="waiting">waiting</option>
+          <option value="done">done</option>
+          <option value="cancelled">cancelled</option>
+        </select>
+      </div>
+      <label for="td-desc" class="hint">Notizen / ausführliche Beschreibung:</label>
+      <textarea id="td-desc" rows="5" placeholder="Details, Ansprechpartner, Rückfragen, erledigte Zwischenschritte..."></textarea>
+      <div class="form-row">
+        <button id="td-save-btn" type="button" class="primary">Speichern</button>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:0.75rem 0;" />
+      <div class="form-row">
+        <input id="td-att-file" type="file" />
+        <button id="td-att-upload-btn" type="button">Anhang hochladen</button>
+      </div>
+      <ul id="td-att-list" class="list"></ul>
+    </div>
+  </aside>
+
+  <aside id="ocr-overlay" class="help-overlay" role="region" aria-label="OCR-Textvorschau" style="width:min(560px,calc(100vw - 2rem));" hidden>
+    <div id="ocr-overlay-handle" class="help-overlay-header">
+      <strong id="ocr-overlay-title">OCR-Inhalt</strong>
+      <div style="display:flex;gap:0.35rem;align-items:center;">
+        <a id="ocr-open-pdf" href="#" target="_blank" rel="noopener" hidden><button type="button" class="primary">Original-PDF</button></a>
+        <button id="ocr-overlay-close" type="button" aria-label="OCR-Vorschau schließen">×</button>
+      </div>
+    </div>
+    <pre id="ocr-overlay-body" class="help-overlay-body" style="max-height:55vh;overflow:auto;white-space:pre-wrap;margin:0;font-family:ui-monospace,Consolas,monospace;font-size:0.82rem;"></pre>
+  </aside>
+
+  <aside id="model-detail-overlay" class="help-overlay" role="region" aria-label="Modelldetails" style="width:min(360px,calc(100vw - 2rem));z-index:60;" hidden>
+    <div class="help-overlay-header">
+      <strong id="model-detail-title">Modelldetails</strong>
+      <button id="model-detail-close" type="button" aria-label="Modelldetails schließen">×</button>
+    </div>
+    <div id="model-detail-body" class="help-overlay-body"></div>
+  </aside>
+
+  <aside id="help-overlay" class="help-overlay" role="region" aria-label="Hilfe-Fenster" hidden>
+    <div id="help-overlay-handle" class="help-overlay-header">
+      <strong id="help-overlay-title">Hilfe</strong>
+      <button id="help-overlay-close" type="button" aria-label="Hilfe schließen">×</button>
+    </div>
+    <div id="help-overlay-body" class="help-overlay-body"></div>
+  </aside>
+
+  <script src="/vendor/jsQR.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

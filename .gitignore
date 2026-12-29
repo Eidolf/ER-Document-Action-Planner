@@ -1,0 +1,21 @@
+# Local documents, databases, configuration, and secrets
+data/
+backend/data/
+.env
+.env.*
+!.env.example
+.secret.key
+secrets.enc
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# Generated artifacts and caches
+build/
+dist/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.venv/
+*.egg-info/
